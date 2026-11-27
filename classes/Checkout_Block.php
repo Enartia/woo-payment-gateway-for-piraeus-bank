@@ -29,7 +29,7 @@ class Checkout_Block {
                 woocommerce_register_additional_checkout_field(
                     [
                         'id'         => Application::PLUGIN_NAMESPACE . '/card-holder',
-                        'label'      => __( 'Cardholder Name', Application::PLUGIN_NAMESPACE ),
+                        'label'      => __( 'Cardholder Name', 'woo-payment-gateway-for-piraeus-bank' ),
                         'location'   => 'order',
                         'required'   => false,
                         'show_in_rest' => [
@@ -49,7 +49,7 @@ class Checkout_Block {
             woocommerce_register_additional_checkout_field(
                 [
                     'id'         => Application::PLUGIN_NAMESPACE . '/installments',
-                    'label'      => __( 'Installments', Application::PLUGIN_NAMESPACE ),
+                    'label'      => __( 'Installments', 'woo-payment-gateway-for-piraeus-bank' ),
                     'location'   => 'order',
                     'type'       => 'select',
                     'required'   => false,
@@ -99,7 +99,7 @@ class Checkout_Block {
         $options = [];
         for ( $i = 1; $i <= $max_installments; $i++ ) {
             if( $i === 1 ) {
-                $options[] = [ 'value' => $i, 'label' => __( 'Without installments', Application::PLUGIN_NAMESPACE ) ];
+                $options[] = [ 'value' => $i, 'label' => __( 'Without installments', 'woo-payment-gateway-for-piraeus-bank' ) ];
             } else {
                 $options[] = [ 'value' => $i, 'label' => (string) $i ];
             }

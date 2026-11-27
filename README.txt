@@ -2,10 +2,10 @@
 Contributors: enartia,ggeorgopoulos,akatopodis
 Author URI: https://www.papaki.com
 Tags: ecommerce, woocommerce, payment gateway
-Tested up to: 7.1
+Tested up to: 7.2
 Requires at least: 6.4
 Stable tag: 3.2.1
-WC tested up to: 11.2.1
+WC tested up to: 11.3.1
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires PHP: 7.4
@@ -85,6 +85,9 @@ In these cases you should follow the [instructions](https://docs.woocommerce.com
 * Less detail in the debug log and in error messages shown to shoppers.
 * HPOS: order meta is stored through the order object, and compatibility is declared.
 * The transactions table is created once on install instead of being checked on every request.
+* Tested with WordPress 7.2 and WooCommerce 11.3.1.
+* Checkout and bank-redirect scripts load from script files instead of the deprecated wc_enqueue_js().
+* Plugin Check fixes: escaped output on the payment page and in the settings, safe redirects, literal text domain, a prepared query.
 
 = 3.2.0 =
 Code refactoring.

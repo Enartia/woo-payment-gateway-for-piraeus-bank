@@ -10,7 +10,7 @@
   Author URI: https://www.papaki.com
   License: GPL-3.0+
   License URI: http://www.gnu.org/licenses/gpl-3.0.txt
-  WC tested up to: 11.2.1
+  WC tested up to: 11.3.1
   Text Domain: woo-payment-gateway-for-piraeus-bank
   Domain Path: /languages
 */
@@ -26,7 +26,7 @@ add_action( 'plugins_loaded', function () {
     if ( ! class_exists( '\WC_Payment_Gateway' ) ) {
         add_action( 'admin_notices', function () {
             echo '<div class="notice notice-error"><p>';
-            echo __( 'Piraeus Bank Payment Gateway requires WooCommerce to be installed and active.', 'woo-payment-gateway-for-piraeus-bank' );
+            echo esc_html__( 'Piraeus Bank Payment Gateway requires WooCommerce to be installed and active.', 'woo-payment-gateway-for-piraeus-bank' );
             echo '</p></div>';
         } );
         return;

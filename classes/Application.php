@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Application {
     public const PLUGIN_NAMESPACE = 'woo-payment-gateway-for-piraeus-bank';
+    public const VERSION          = '3.2.1';
     private $entrypoint_path;
 
     public function __construct( $entrypoint ) {
@@ -20,6 +21,7 @@ class Application {
         add_action( 'init', [ $this, 'load_languages' ] );
         add_filter( 'woocommerce_states', [ $this, 'piraeus_woocommerce_states' ] );
         add_action( 'before_woocommerce_init', [ $this, 'declare_transactions' ] );
+        add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_classic_checkout_script' ], 20 );
 
         $checkout_block = new Checkout_Block( $entrypoint );
         $checkout_block->init();
@@ -33,6 +35,40 @@ class Application {
 
     public function load_languages() {
         load_plugin_textdomain( self::PLUGIN_NAMESPACE, false, dirname( plugin_basename( __FILE__ ) ) . '/../languages/' );
+    }
+
+    /**
+     * Load the cardholder-name toggle on the classic checkout.
+     *
+     * Runs after WooCommerce's own wp_enqueue_scripts callback (priority 10), which enqueues wc-checkout
+     * on every checkout page, block or shortcode. The block checkout handles the field in
+     * assets/js/blocks/checkout.js, so a page with the checkout block gets no script from here.
+     *
+     * @return void
+     */
+    public function enqueue_classic_checkout_script() {
+        if ( ! wp_script_is( 'wc-checkout', 'enqueued' ) ) {
+            return;
+        }
+
+        $page = get_queried_object();
+        if ( $page instanceof \WP_Post && has_block( 'woocommerce/checkout', $page ) ) {
+            return;
+        }
+
+        // A missing setting counts as "yes", the same default the gateway's get_option() gives the field.
+        $settings = get_option( 'woocommerce_piraeusbank_gateway_settings', [] );
+        if ( is_array( $settings ) && ( $settings['pb_cardholder_name'] ?? 'yes' ) !== 'yes' ) {
+            return;
+        }
+
+        wp_enqueue_script(
+            'piraeusbank-classic-checkout',
+            plugins_url( 'assets/js/classic-checkout.js', dirname( __FILE__ ) ),
+            [ 'jquery', 'wc-checkout' ],
+            self::VERSION,
+            true
+        );
     }
 
     public function piraeusbank_message() {
@@ -78,30 +114,30 @@ class Application {
 
     public function piraeus_woocommerce_states( $states ) {
         $states['CY'] = array(
-            '04' => __( 'Ammochostos', self::PLUGIN_NAMESPACE ),
-            '06' => __( 'Keryneia', self::PLUGIN_NAMESPACE ),
-            '03' => __( 'Larnaka', self::PLUGIN_NAMESPACE ),
-            '01' => __( 'Lefkosia', self::PLUGIN_NAMESPACE ),
-            '02' => __( 'Lemesos', self::PLUGIN_NAMESPACE ),
-            '05' => __( 'Pafos', self::PLUGIN_NAMESPACE ),
+            '04' => __( 'Ammochostos', 'woo-payment-gateway-for-piraeus-bank' ),
+            '06' => __( 'Keryneia', 'woo-payment-gateway-for-piraeus-bank' ),
+            '03' => __( 'Larnaka', 'woo-payment-gateway-for-piraeus-bank' ),
+            '01' => __( 'Lefkosia', 'woo-payment-gateway-for-piraeus-bank' ),
+            '02' => __( 'Lemesos', 'woo-payment-gateway-for-piraeus-bank' ),
+            '05' => __( 'Pafos', 'woo-payment-gateway-for-piraeus-bank' ),
         );
         $states['DE'] = array(
-            'BW' => __( 'Baden-Württemberg', self::PLUGIN_NAMESPACE ),
-            'BY' => __( 'Bayern', self::PLUGIN_NAMESPACE ),
-            'BE' => __( 'Berlin', self::PLUGIN_NAMESPACE ),
-            'BB' => __( 'Brandenburg', self::PLUGIN_NAMESPACE ),
-            'HB' => __( 'Bremen', self::PLUGIN_NAMESPACE ),
-            'HH' => __( 'Hamburg', self::PLUGIN_NAMESPACE ),
-            'HE' => __( 'Hessen', self::PLUGIN_NAMESPACE ),
-            'MV' => __( 'Mecklenburg-Vorpommern', self::PLUGIN_NAMESPACE ),
-            'NI' => __( 'Niedersachsen', self::PLUGIN_NAMESPACE ),
-            'NW' => __( 'Nordrhein-Westfalen', self::PLUGIN_NAMESPACE ),
-            'RP' => __( 'Rheinland-Pfalz', self::PLUGIN_NAMESPACE ),
-            'SL' => __( 'Saarland', self::PLUGIN_NAMESPACE ),
-            'SN' => __( 'Sachsen', self::PLUGIN_NAMESPACE ),
-            'ST' => __( 'Sachsen-Anhalt', self::PLUGIN_NAMESPACE ),
-            'SH' => __( 'Schleswig-Holstein', self::PLUGIN_NAMESPACE ),
-            'TH' => __( 'Thüringen', self::PLUGIN_NAMESPACE ),
+            'BW' => __( 'Baden-Württemberg', 'woo-payment-gateway-for-piraeus-bank' ),
+            'BY' => __( 'Bayern', 'woo-payment-gateway-for-piraeus-bank' ),
+            'BE' => __( 'Berlin', 'woo-payment-gateway-for-piraeus-bank' ),
+            'BB' => __( 'Brandenburg', 'woo-payment-gateway-for-piraeus-bank' ),
+            'HB' => __( 'Bremen', 'woo-payment-gateway-for-piraeus-bank' ),
+            'HH' => __( 'Hamburg', 'woo-payment-gateway-for-piraeus-bank' ),
+            'HE' => __( 'Hessen', 'woo-payment-gateway-for-piraeus-bank' ),
+            'MV' => __( 'Mecklenburg-Vorpommern', 'woo-payment-gateway-for-piraeus-bank' ),
+            'NI' => __( 'Niedersachsen', 'woo-payment-gateway-for-piraeus-bank' ),
+            'NW' => __( 'Nordrhein-Westfalen', 'woo-payment-gateway-for-piraeus-bank' ),
+            'RP' => __( 'Rheinland-Pfalz', 'woo-payment-gateway-for-piraeus-bank' ),
+            'SL' => __( 'Saarland', 'woo-payment-gateway-for-piraeus-bank' ),
+            'SN' => __( 'Sachsen', 'woo-payment-gateway-for-piraeus-bank' ),
+            'ST' => __( 'Sachsen-Anhalt', 'woo-payment-gateway-for-piraeus-bank' ),
+            'SH' => __( 'Schleswig-Holstein', 'woo-payment-gateway-for-piraeus-bank' ),
+            'TH' => __( 'Thüringen', 'woo-payment-gateway-for-piraeus-bank' ),
         );
         // __('Piraeus Bank Gateway', 'woo-payment-gateway-for-piraeus-bank')
         return $states;

@@ -31,6 +31,17 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 
+    /**
+     * The markup generate_piraeusbank_form() may return, for wp_kses() in receipt_page().
+     */
+    public const FORM_ALLOWED_HTML = [
+        'form'  => [ 'action' => true, 'method' => true, 'id' => true, 'target' => true, 'data-piraeusbank-redirect-message' => true ],
+        'input' => [ 'type' => true, 'id' => true, 'name' => true, 'value' => true, 'class' => true ],
+        'div'   => [ 'class' => true ],
+        'a'     => [ 'class' => true, 'href' => true ],
+        'p'     => [],
+    ];
+
     protected int $pb_PayMerchantId;
     protected int $pb_AcquirerId;
     protected int $pb_PosId;
@@ -56,7 +67,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
         $this->id                 = 'piraeusbank_gateway';
         $this->has_fields         = true;
         $this->notify_url         = WC()->api_request_url( 'WC_Piraeusbank_Gateway' );
-        $this->method_description = __( 'Piraeus bank Payment Gateway allows you to accept payment through various channels such as Maestro, Mastercard, AMex cards, Diners  and Visa cards On your Woocommerce Powered Site.', Application::PLUGIN_NAMESPACE );
+        $this->method_description = __( 'Piraeus bank Payment Gateway allows you to accept payment through various channels such as Maestro, Mastercard, AMex cards, Diners  and Visa cards On your Woocommerce Powered Site.', 'woo-payment-gateway-for-piraeus-bank' );
         $this->redirect_page_id   = $this->get_option( 'redirect_page_id' );
         $this->method_title       = 'Piraeus bank Gateway';
 
@@ -112,36 +123,14 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             add_filter( 'woocommerce_billing_fields', [ $this, 'custom_override_checkout_fields' ] );
             //add_filter( 'woocommerce_customer_meta_fields', [ $this, 'add_woocommerce_customer_meta_fields' ] );
             add_action( 'woocommerce_checkout_update_order_meta', [ $this, 'my_custom_checkout_field_update_order_meta' ] );
-
-            wc_enqueue_js( '
-                    jQuery(function(){
-                        jQuery( \'body\' )
-                        .on( \'updated_checkout\', function() {
-                            usingGateway();
-
-                            jQuery(\'input[name="payment_method"]\').change(function(){
-                                usingGateway();
-                            });
-                        });
-                    });
-
-                    function usingGateway(){
-                        if(jQuery(\'form[name="checkout"] input[name="payment_method"]:checked\').val() === \'piraeusbank_gateway\'){
-                            jQuery("#cardholder_name_field").show();
-                            document.getElementById("cardholder_name").scrollIntoView({behavior: "smooth", block: "center", inline: "nearest"});
-                        }else{
-                            jQuery("#cardholder_name_field").hide();
-                        }
-                    }
-                ' );
         }
     }
 
     public function custom_override_checkout_fields( $billing_fields ) {
         $billing_fields['cardholder_name'] = [
             'type'        => 'text',
-            'label'       => __( 'Cardholder Name', Application::PLUGIN_NAMESPACE ),
-            'placeholder' => __( 'Card holder name is optional by Piraeus Bank for validation', Application::PLUGIN_NAMESPACE ),
+            'label'       => __( 'Cardholder Name', 'woo-payment-gateway-for-piraeus-bank' ),
+            'placeholder' => __( 'Card holder name is optional by Piraeus Bank for validation', 'woo-payment-gateway-for-piraeus-bank' ),
             'required'    => false,
             'class'       => [ 'form-row-wide' ],
             'clear'       => true,
@@ -186,20 +175,20 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
     }
 
     public function admin_options() {
-        echo '<h3>' . __( 'Piraeus Bank Gateway', Application::PLUGIN_NAMESPACE ) . '</h3>';
-        echo '<p>' . __( 'Piraeus Bank Gateway allows you to accept payment through various channels such as Maestro, Mastercard, AMex cards, Diners  and Visa cards.', Application::PLUGIN_NAMESPACE ) . '</p>';
-        $host = esc_html( get_bloginfo( 'url' ) . '/' );
+        echo '<h3>' . esc_html__( 'Piraeus Bank Gateway', 'woo-payment-gateway-for-piraeus-bank' ) . '</h3>';
+        echo '<p>' . esc_html__( 'Piraeus Bank Gateway allows you to accept payment through various channels such as Maestro, Mastercard, AMex cards, Diners  and Visa cards.', 'woo-payment-gateway-for-piraeus-bank' ) . '</p>';
+        $host = get_bloginfo( 'url' ) . '/';
 
 
         echo '<div style="border: 1px dashed #000; display: inline-block; padding: 10px;">';
-        echo '<h4>' . __( 'Technical data to be submitted to Piraeus Bank', Application::PLUGIN_NAMESPACE ) . '</h4>';
-        echo '<p>' . __( 'The data to be submitted to Piraeus Bank(<a href="mailto:epayments@piraeusbank.gr">epayments@piraeusbank.gr</a>) in order to provide the necessary technical info (test/live account) for transactions are as follows', Application::PLUGIN_NAMESPACE ) . ':</p>';
+        echo '<h4>' . esc_html__( 'Technical data to be submitted to Piraeus Bank', 'woo-payment-gateway-for-piraeus-bank' ) . '</h4>';
+        echo '<p>' . wp_kses_post( __( 'The data to be submitted to Piraeus Bank(<a href="mailto:epayments@piraeusbank.gr">epayments@piraeusbank.gr</a>) in order to provide the necessary technical info (test/live account) for transactions are as follows', 'woo-payment-gateway-for-piraeus-bank' ) ) . ':</p>';
         echo '<ul>';
-        echo '<li><strong>Website URL:</strong> ' . $host . '</li>';
-        echo '<li><strong>Referrer url:</strong> ' . $host . 'checkout/' . ' </li>';
-        echo '<li><strong>Success page: </strong>' . $host . ( get_option( 'permalink_structure' ) ? 'wc-api/WC_Piraeusbank_Gateway?peiraeus=success' : '?wc-api=WC_Piraeusbank_Gateway&peiraeus=success' ) . ' </li>';
-        echo '<li><strong>Failure page:</strong> ' . $host . ( get_option( 'permalink_structure' ) ? 'wc-api/WC_Piraeusbank_Gateway?peiraeus=fail' : '?wc-api=WC_Piraeusbank_Gateway&peiraeus=fail' ) . ' </li>';
-        echo '<li><strong>Backlink page:</strong> ' . $host . ( get_option( 'permalink_structure' ) ? 'wc-api/WC_Piraeusbank_Gateway?peiraeus=cancel' : '?wc-api=WC_Piraeusbank_Gateway&peiraeus=cancel' ) . ' </li>';
+        echo '<li><strong>Website URL:</strong> ' . esc_html( $host ) . '</li>';
+        echo '<li><strong>Referrer url:</strong> ' . esc_html( $host . 'checkout/' ) . ' </li>';
+        echo '<li><strong>Success page: </strong>' . esc_html( $host . ( get_option( 'permalink_structure' ) ? 'wc-api/WC_Piraeusbank_Gateway?peiraeus=success' : '?wc-api=WC_Piraeusbank_Gateway&peiraeus=success' ) ) . ' </li>';
+        echo '<li><strong>Failure page:</strong> ' . esc_html( $host . ( get_option( 'permalink_structure' ) ? 'wc-api/WC_Piraeusbank_Gateway?peiraeus=fail' : '?wc-api=WC_Piraeusbank_Gateway&peiraeus=fail' ) ) . ' </li>';
+        echo '<li><strong>Backlink page:</strong> ' . esc_html( $host . ( get_option( 'permalink_structure' ) ? 'wc-api/WC_Piraeusbank_Gateway?peiraeus=cancel' : '?wc-api=WC_Piraeusbank_Gateway&peiraeus=cancel' ) ) . ' </li>';
         echo '<li><strong>Response method :</strong> GET / POST  (Preferred one: POST)</li>';
         echo '<li><strong>Server Ip:</strong> ' . esc_html( $this->get_server_ip() ) . '</li>';
         echo '</ul>';
@@ -214,13 +203,13 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 
     public function soap_error_notice() {
         echo '<div class="error notice">';
-        echo '<p>' . __( '<strong>SOAP have to be enabled in your Server/Hosting</strong>, it is required for this plugin to work properly!', Application::PLUGIN_NAMESPACE ) . '</p>';
+        echo '<p>' . wp_kses_post( __( '<strong>SOAP have to be enabled in your Server/Hosting</strong>, it is required for this plugin to work properly!', 'woo-payment-gateway-for-piraeus-bank' ) ) . '</p>';
         echo '</div>';
     }
 
     public function authorize_warning_notice() {
         echo '<div class="notice-warning notice">';
-        echo '<p>' . __( '<strong>Important Notice:</strong> Piraeus Bank has announced that it will gradually abolish the Preauthorized Payment Service for all merchants, beginning from the ones obtained MIDs from 29/1/2019 onwards.<br /> You are highly recommended to disable the preAuthorized Payment Service as soon as possible.', Application::PLUGIN_NAMESPACE ) . '</p>';
+        echo '<p>' . wp_kses_post( __( '<strong>Important Notice:</strong> Piraeus Bank has announced that it will gradually abolish the Preauthorized Payment Service for all merchants, beginning from the ones obtained MIDs from 29/1/2019 onwards.<br /> You are highly recommended to disable the preAuthorized Payment Service as soon as possible.', 'woo-payment-gateway-for-piraeus-bank' ) ) . '</p>';
         echo '</div>';
     }
 
@@ -230,140 +219,140 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
     public function init_form_fields() {
         $this->form_fields = [
             'enabled'                   => [
-                'title'       => __( 'Enable/Disable', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Enable/Disable', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'checkbox',
-                'label'       => __( 'Enable Piraeus Bank Gateway', Application::PLUGIN_NAMESPACE ),
-                'description' => __( 'Enable or disable the gateway.', Application::PLUGIN_NAMESPACE ),
+                'label'       => __( 'Enable Piraeus Bank Gateway', 'woo-payment-gateway-for-piraeus-bank' ),
+                'description' => __( 'Enable or disable the gateway.', 'woo-payment-gateway-for-piraeus-bank' ),
                 'desc_tip'    => true,
                 'default'     => 'yes',
             ],
             'title'                     => [
-                'title'       => __( 'Title', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Title', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'This controls the title which the user sees during checkout.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'This controls the title which the user sees during checkout.', 'woo-payment-gateway-for-piraeus-bank' ),
                 'desc_tip'    => false,
-                'default'     => __( 'Piraeus Bank Gateway', Application::PLUGIN_NAMESPACE ),
+                'default'     => __( 'Piraeus Bank Gateway', 'woo-payment-gateway-for-piraeus-bank' ),
             ],
             'description'               => [
-                'title'       => __( 'Description', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Description', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'textarea',
-                'description' => __( 'This controls the description which the user sees during checkout.', Application::PLUGIN_NAMESPACE ),
-                'default'     => __( 'Pay Via Piraeus Bank - Pay by Card or IRIS.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'This controls the description which the user sees during checkout.', 'woo-payment-gateway-for-piraeus-bank' ),
+                'default'     => __( 'Pay Via Piraeus Bank - Pay by Card or IRIS.', 'woo-payment-gateway-for-piraeus-bank' ),
             ],
             'pb_render_logo'            => [
-                'title'       => __( 'Display the logo of Piraeus Bank', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Display the logo of Piraeus Bank', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'checkbox',
-                'description' => __( 'Enable to display the logo of Piraeus Bank next to the title which the user sees during checkout.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Enable to display the logo of Piraeus Bank next to the title which the user sees during checkout.', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => 'yes',
             ],
             'pb_PayMerchantId'          => [
-                'title'       => __( 'Piraeus Bank Merchant ID', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Piraeus Bank Merchant ID', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'Enter Your Piraeus Bank Merchant ID', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Enter Your Piraeus Bank Merchant ID', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => '',
                 'desc_tip'    => true,
             ],
             'pb_AcquirerId'             => [
-                'title'       => __( 'Piraeus Bank Acquirer ID', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Piraeus Bank Acquirer ID', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'Enter Your Piraeus Bank Acquirer ID', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Enter Your Piraeus Bank Acquirer ID', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => '',
                 'desc_tip'    => true,
             ],
             'pb_PosId'                  => [
-                'title'       => __( 'Piraeus Bank POS ID', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Piraeus Bank POS ID', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'Enter your Piraeus Bank POS ID', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Enter your Piraeus Bank POS ID', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => '',
                 'desc_tip'    => true,
             ],
             'pb_Username'               => [
-                'title'       => __( 'Piraeus Bank Username', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Piraeus Bank Username', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'Enter your Piraeus Bank Username', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Enter your Piraeus Bank Username', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => '',
                 'desc_tip'    => true,
             ],
             'pb_Password'               => [
-                'title'       => __( 'Piraeus Bank Password', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Piraeus Bank Password', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'password',
-                'description' => __( 'Enter your Piraeus Bank Password', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Enter your Piraeus Bank Password', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => '',
                 'desc_tip'    => true,
             ],
             'pb_ProxyHost'              => [
-                'title'       => __( 'HTTP Proxy Hostname', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'HTTP Proxy Hostname', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'Used when your server is not behind a static IP. Leave blank for normal HTTP connection.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Used when your server is not behind a static IP. Leave blank for normal HTTP connection.', 'woo-payment-gateway-for-piraeus-bank' ),
                 'desc_tip'    => false,
                 'default'     => '',
             ],
             'pb_ProxyPort'              => [
-                'title'       => __( 'HTTP Proxy Port', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'HTTP Proxy Port', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'Used with Proxy Host.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Used with Proxy Host.', 'woo-payment-gateway-for-piraeus-bank' ),
                 'desc_tip'    => false,
                 'default'     => '',
             ],
             'pb_ProxyUsername'          => [
-                'title'       => __( 'HTTP Proxy Login Username', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'HTTP Proxy Login Username', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'Used with Proxy Host. Leave blank for anonymous connection.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Used with Proxy Host. Leave blank for anonymous connection.', 'woo-payment-gateway-for-piraeus-bank' ),
                 'desc_tip'    => false,
                 'default'     => '',
             ],
             'pb_ProxyPassword'          => [
-                'title'       => __( 'HTTP Proxy Login Password', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'HTTP Proxy Login Password', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'password',
-                'description' => __( ' Used with Proxy Host. Leave blank for anonymous connection.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( ' Used with Proxy Host. Leave blank for anonymous connection.', 'woo-payment-gateway-for-piraeus-bank' ),
                 'desc_tip'    => false,
                 'default'     => '',
             ],
             'pb_authorize'              => [
-                'title'       => __( 'Pre-Authorize', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Pre-Authorize', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'checkbox',
-                'label'       => __( 'Enable to capture preauthorized payments', Application::PLUGIN_NAMESPACE ),
+                'label'       => __( 'Enable to capture preauthorized payments', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => 'no',
-                'description' => __( '<strong>Important Notice:</strong> Piraeus Bank has announced that it will gradually abolish the Preauthorized Payment Service for all merchants, beginning from the ones obtained MIDs from 29/1/2019 onwards.<br /> Default payment method is Purchase, enable for Pre-Authorized payments. You will then need to accept them from Piraeus Bank AdminTool', Application::PLUGIN_NAMESPACE ),
+                'description' => __( '<strong>Important Notice:</strong> Piraeus Bank has announced that it will gradually abolish the Preauthorized Payment Service for all merchants, beginning from the ones obtained MIDs from 29/1/2019 onwards.<br /> Default payment method is Purchase, enable for Pre-Authorized payments. You will then need to accept them from Piraeus Bank AdminTool', 'woo-payment-gateway-for-piraeus-bank' ),
             ],
             'redirect_page_id'          => [
-                'title'       => __( 'Return page URL <br />(Successful or Failed Transactions)', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Return page URL <br />(Successful or Failed Transactions)', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'select',
                 'options'     => $this->pb_get_pages( 'Select Page' ),
-                'description' => __( 'We recommend you to select the default “Thank You Page”, in order to automatically serve both successful and failed transactions, with the latter also offering the option to try the payment again.<br /> If you select a different page, you will have to handle failed payments yourself by adding custom code.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'We recommend you to select the default “Thank You Page”, in order to automatically serve both successful and failed transactions, with the latter also offering the option to try the payment again.<br /> If you select a different page, you will have to handle failed payments yourself by adding custom code.', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => -1,
             ],
             'pb_installments'           => [
-                'title'       => __( 'Maximum number of installments regardless of the total order amount', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Maximum number of installments regardless of the total order amount', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'select',
                 'options'     => $this->pb_get_installments( 'Select Installments' ),
-                'description' => __( '1 to 24 Installments,1 for one time payment. You must contact Piraeus Bank first<br /> If you have filled the "Max Number of installments depending on the total order amount", the value of this field will be ignored.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( '1 to 24 Installments,1 for one time payment. You must contact Piraeus Bank first<br /> If you have filled the "Max Number of installments depending on the total order amount", the value of this field will be ignored.', 'woo-payment-gateway-for-piraeus-bank' ),
             ],
             'pb_installments_variation' => [
-                'title'       => __( 'Maximum number of installments depending on the total order amount', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Maximum number of installments depending on the total order amount', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'text',
-                'description' => __( 'Example 80:2, 160:4, 300:8</br> total order greater or equal to 80 -> allow 2 installments, total order greater or equal to 160 -> allow 4 installments, total order greater or equal to 300 -> allow 8 installments</br> Leave the field blank if you do not want to limit the number of installments depending on the amount of the order.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Example 80:2, 160:4, 300:8</br> total order greater or equal to 80 -> allow 2 installments, total order greater or equal to 160 -> allow 4 installments, total order greater or equal to 300 -> allow 8 installments</br> Leave the field blank if you do not want to limit the number of installments depending on the amount of the order.', 'woo-payment-gateway-for-piraeus-bank' ),
             ],
             'pb_cardholder_name'        => [
-                'title'       => __( 'Enable Cardholder Name Field', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Enable Cardholder Name Field', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'checkbox',
-                'label'       => __( 'Enabling this field allows customers to insert a cardholder name', Application::PLUGIN_NAMESPACE ),
+                'label'       => __( 'Enabling this field allows customers to insert a cardholder name', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => 'yes',
-                'description' => __( 'According to Piraeus bank’s technical requirements related to 3D secure and SCA, the cardholder’s name must be sent before the customer is redirected to the bank’s payment environment. If you choose not to show this field, we will automatically send the full name inserted for the order, with the risk of having the bank refusing the transaction due to the validity of this field.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'According to Piraeus bank’s technical requirements related to 3D secure and SCA, the cardholder’s name must be sent before the customer is redirected to the bank’s payment environment. If you choose not to show this field, we will automatically send the full name inserted for the order, with the risk of having the bank refusing the transaction due to the validity of this field.', 'woo-payment-gateway-for-piraeus-bank' ),
             ],
             'pb_enable_log'             => [
-                'title'       => __( 'Enable Debug mode', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Enable Debug mode', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'checkbox',
-                'label'       => __( 'Enabling this will log certain information', Application::PLUGIN_NAMESPACE ),
+                'label'       => __( 'Enabling this will log certain information', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => 'no',
-                'description' => __( 'Enabling this (and the debug mode from your wp-config file) will log information, e.g. bank responses, which will help in debugging issues.', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Enabling this (and the debug mode from your wp-config file) will log information, e.g. bank responses, which will help in debugging issues.', 'woo-payment-gateway-for-piraeus-bank' ),
             ],
             'pb_order_note'             => [
-                'title'       => __( 'Enable 2nd “payment received” email', Application::PLUGIN_NAMESPACE ),
+                'title'       => __( 'Enable 2nd “payment received” email', 'woo-payment-gateway-for-piraeus-bank' ),
                 'type'        => 'checkbox',
-                'label'       => __( 'Enable sending Customer order note with transaction details', Application::PLUGIN_NAMESPACE ),
+                'label'       => __( 'Enable sending Customer order note with transaction details', 'woo-payment-gateway-for-piraeus-bank' ),
                 'default'     => 'no',
-                'description' => __( 'Enabling this will send an email with the support reference id and transaction id to the customer, after the transaction has been completed (either on success or failure)', Application::PLUGIN_NAMESPACE ),
+                'description' => __( 'Enabling this will send an email with the support reference id and transaction id to the customer, after the transaction has been completed (either on success or failure)', 'woo-payment-gateway-for-piraeus-bank' ),
             ],
 
         ];
@@ -395,7 +384,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             // add to page list array array
             $page_list[ $page->ID ] = $prefix . $page->post_title;
         }
-        $page_list[ -1 ] = __( 'Thank you page', Application::PLUGIN_NAMESPACE );
+        $page_list[ -1 ] = __( 'Thank you page', 'woo-payment-gateway-for-piraeus-bank' );
 
         return $page_list;
     }
@@ -468,16 +457,25 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 
         if ( $max_installments > 1 ) {
                 $doseis_field = '<p class="form-row ">
-                    <label for="' . esc_attr( $this->id ) . '-card-doseis">' . __( 'Choose Installments', Application::PLUGIN_NAMESPACE ) . ' <span class="required">*</span></label>
+                    <label for="' . esc_attr( $this->id ) . '-card-doseis">' . esc_html__( 'Choose Installments', 'woo-payment-gateway-for-piraeus-bank' ) . ' <span class="required">*</span></label>
                                 <select id="' . esc_attr( $this->id ) . '-card-doseis" name="' . esc_attr( $this->id ) . '-card-doseis" class="input-select wc-credit-card-form-card-doseis">
                                 ';
             for ( $i = 1; $i <= $max_installments; $i++ ) {
-                $doseis_field  .= '<option value="' . $i . '">' . ( $i === 1 ? __( 'Without installments', Application::PLUGIN_NAMESPACE ) : $i ) . '</option>';
+                $doseis_field  .= '<option value="' . esc_attr( $i ) . '">' . ( $i === 1 ? esc_html__( 'Without installments', 'woo-payment-gateway-for-piraeus-bank' ) : esc_html( $i ) ) . '</option>';
             }
             $doseis_field  .= '</select>
                         </p>'; // <img width="100%" height="100%" style="max-height:100px!important" src="'. plugins_url('img/alpha_cards.png', __FILE__) .'" >
 
-            echo $doseis_field;
+            echo wp_kses(
+                $doseis_field,
+                [
+                    'p'      => [ 'class' => true ],
+                    'label'  => [ 'for' => true ],
+                    'span'   => [ 'class' => true ],
+                    'select' => [ 'id' => true, 'name' => true, 'class' => true ],
+                    'option' => [ 'value' => true ],
+                ]
+            );
         }
     }
 
@@ -608,47 +606,23 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 					WC()->session->set( 'pb_pending_order_id', $order_id );
 				}
 
-                wc_enqueue_js( '
-                $.blockUI({
-                        message: "' . esc_js( __( 'Thank you for your order. We are now redirecting you to Piraeus Bank to make payment.', Application::PLUGIN_NAMESPACE ) ) . '",
-                        baseZ: 99999,
-                        overlayCSS:
-                        {
-                            background: "#fff",
-                            opacity: 0.6
-                        },
-                        css: {
-                            padding:        "20px",
-                            zindex:         "9999999",
-                            textAlign:      "center",
-                            color:          "#555",
-                            border:         "3px solid #aaa",
-                            backgroundColor:"#fff",
-                            cursor:         "wait",
-                            lineHeight:        "24px",
-                        }
-                    });
-                    jQuery("#submit_pb_payment_form").click();
-                ' );
+                $this->enqueue_redirect_script();
 
                 $LanCode = $lang;
 
-                return '<form action="' . esc_url( "https://paycenter.piraeusbank.gr/redirection/pay.aspx" ) . '" method="post" id="pb_payment_form" target="_top">
+                return '<form action="' . esc_url( "https://paycenter.piraeusbank.gr/redirection/pay.aspx" ) . '" method="post" id="pb_payment_form" target="_top" data-piraeusbank-redirect-message="' . esc_attr__( 'Thank you for your order. We are now redirecting you to Piraeus Bank to make payment.', 'woo-payment-gateway-for-piraeus-bank' ) . '">
 
                         <input type="hidden" id="AcquirerId" name="AcquirerId" value="' . esc_attr( $this->pb_AcquirerId ) . '"/>
                         <input type="hidden" id="MerchantId" name="MerchantId" value="' . esc_attr( $this->pb_PayMerchantId ) . '"/>
                         <input type="hidden" id="PosID" name="PosID" value="' . esc_attr( $this->pb_PosId ) . '"/>
                         <input type="hidden" id="User" name="User" value="' . esc_attr( $this->pb_Username ) . '"/>
-                        <input type="hidden" id="LanguageCode"  name="LanguageCode" value="' . $LanCode . '"/>
+                        <input type="hidden" id="LanguageCode"  name="LanguageCode" value="' . esc_attr( $LanCode ) . '"/>
                         <input type="hidden" id="MerchantReference" name="MerchantReference"  value="' . esc_attr( $order_id ) . '"/>
                     <!-- Button Fallback -->
                     <div class="payment_buttons">
-                        <input type="submit" class="button alt" id="submit_pb_payment_form" value="' . __( 'Pay via Pireaus Bank', Application::PLUGIN_NAMESPACE ) . '" /> <a class="button cancel" href="' . esc_url( $order->get_cancel_order_url() ) . '">' . __( 'Cancel order &amp; restore cart', Application::PLUGIN_NAMESPACE ) . '</a>
+                        <input type="submit" class="button alt" id="submit_pb_payment_form" value="' . esc_attr__( 'Pay via Pireaus Bank', 'woo-payment-gateway-for-piraeus-bank' ) . '" /> <a class="button cancel" href="' . esc_url( $order->get_cancel_order_url() ) . '">' . esc_html__( 'Cancel order &amp; restore cart', 'woo-payment-gateway-for-piraeus-bank' ) . '</a>
 
                     </div>
-                    <script type="text/javascript">
-                    jQuery(".payment_buttons").hide();
-                    </script>
                 </form>';
             }
 
@@ -660,7 +634,29 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             $order->add_order_note( 'Piraeus Bank ticket error: ' . sanitize_text_field( $fault->getMessage() ) );
         }
 
-        return '<p>' . esc_html__( 'An error occured, please contact the Administrator. ', Application::PLUGIN_NAMESPACE ) . '</p>';
+        return '<p>' . esc_html__( 'An error occured, please contact the Administrator. ', 'woo-payment-gateway-for-piraeus-bank' ) . '</p>';
+    }
+
+    /**
+     * Load the script that shows the redirect overlay and submits the bank form.
+     *
+     * Called while the order-pay page renders, so WordPress prints it in the footer.
+     *
+     * @return void
+     */
+    protected function enqueue_redirect_script() {
+        // The overlay is optional. Queue blockUI by handle name instead of making it a dependency: a dependency that cannot resolve
+        // makes WordPress drop this script, which must always run to submit the form. A queued handle that cannot resolve drops
+        // only itself, and WordPress queues it as soon as it is registered, which on a block theme is after this method runs.
+        wp_enqueue_script( 'wc-jquery-blockui' );
+
+        wp_enqueue_script(
+            'piraeusbank-redirect-to-bank',
+            plugins_url( 'assets/js/redirect-to-bank.js', dirname( __FILE__ ) ),
+            [ 'jquery' ],
+            Application::VERSION,
+            true
+        );
     }
 
     /**
@@ -690,8 +686,8 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
      * @return void
      */
     public function receipt_page( $order ) {
-        echo '<p>' . __( 'Thank you - your order is now pending payment. You should be automatically redirected to Piraeus Paycenter to make payment.', Application::PLUGIN_NAMESPACE ) . '</p>';
-        echo $this->generate_piraeusbank_form( $order );
+        echo '<p>' . esc_html__( 'Thank you - your order is now pending payment. You should be automatically redirected to Piraeus Paycenter to make payment.', 'woo-payment-gateway-for-piraeus-bank' ) . '</p>';
+        echo wp_kses( $this->generate_piraeusbank_form( $order ), static::FORM_ALLOWED_HTML );
     }
 
     /**
@@ -736,27 +732,44 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 
 
 			// AuthStatus and PackageNo may be omitted due to IRIS payments — read them defensively only
-			$AuthStatus    = isset( $_REQUEST['AuthStatus'] ) ? sanitize_text_field( $_REQUEST['AuthStatus'] ) : '';
+			$AuthStatus    = isset( $_REQUEST['AuthStatus'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['AuthStatus'] ) ) : '';
 			$PackageNo     = !empty( $_REQUEST['PackageNo'] ) ? absint( $_REQUEST['PackageNo'] ) : '';
 
 			// PaymentMethod and CardType
-			$PaymentMethod    = isset( $_REQUEST['PaymentMethod'] ) ? sanitize_text_field( $_REQUEST['PaymentMethod'] ) : '';
-			$CardType         = isset( $_REQUEST['CardType'] ) ? sanitize_text_field( $_REQUEST['CardType'] ) : '';
+			$PaymentMethod    = isset( $_REQUEST['PaymentMethod'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['PaymentMethod'] ) ) : '';
+			$CardType         = isset( $_REQUEST['CardType'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['CardType'] ) ) : '';
 
 			// Log PaymentMethod and CardType for debugging
-			if ( $this->pb_enable_log === 'yes' ) {
-				error_log( 'PaymentMethod: ' . $PaymentMethod . ' CardType: ' . $CardType );
-			}
+			$this->safe_log( 'PaymentMethod: ' . $PaymentMethod . ' CardType: ' . $CardType );
 
-            $ttquery = $wpdb->prepare(
-                'SELECT trans_ticket FROM ' . $wpdb->prefix . 'piraeusbank_transactions WHERE merch_ref = %s LIMIT 100',
-                $order_id
-            );
+            // Check the shape of the response before either hash is trusted. This does not stop digits from
+            // being moved between fields: the plain SHA-256 joins ApprovalCode, Parameters, ResponseCode and
+            // SupportReferenceID without a separator, so a signed '05' + '123456789' can still be posted as
+            // '0' + '5123456789'. Only the HMAC variant (fields joined with ';') is safe from that. What the
+            // check does: reject an empty ResponseCode (on PHP 7.4 '' == 0 made a decline look paid), a
+            // non-digit or over-long one (a 309+ digit string casts to int 0), and junk in SupportReferenceID
+            // or PackageNo that absint() would silently turn into a matching number.
+            $rawSupportReferenceID = sanitize_text_field( wp_unslash( $_REQUEST['SupportReferenceID'] ?? '' ) );
+            $rawPackageNo          = sanitize_text_field( wp_unslash( $_REQUEST['PackageNo'] ?? '' ) );
+            if (
+                1 !== preg_match( '/^\d{1,3}\z/', $ResponseCode )
+                || 1 !== preg_match( '/^\d+\z/', $rawSupportReferenceID )
+                || ( ! empty( $_REQUEST['PackageNo'] ) && 1 !== preg_match( '/^\d+\z/', $rawPackageNo ) )
+            ) {
+                $this->safe_log( '---- Piraeus response rejected: unexpected response shape -----', $order_id );
+                $this->reject_response();
+            }
 
             // The ticket is the secret the hash is keyed with, so it is never logged.
-            $tt = $wpdb->get_results( $ttquery );
+            $tt = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT trans_ticket FROM {$wpdb->prefix}piraeusbank_transactions WHERE merch_ref = %s LIMIT 100",
+                    $order_id
+                )
+            );
 
             $transTicket = null;
+            $hashVariant = '';
 
             foreach ($tt as $transaction) {
                 $candidate    = $transaction->trans_ticket;
@@ -765,8 +778,15 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
                 $stconHmac    = $candidate . ';' . $this->pb_PosId . ';' . $this->pb_AcquirerId . ';' . $order_id . ';' . $ApprovalCode . ';' . $Parameters . ';' . $ResponseCode . ';' . $SupportReferenceID . ';' . $AuthStatus . ';' . $PackageNo . ';' . $StatusFlag;
                 $consHashHmac = strtoupper( hash_hmac( 'sha256', $stconHmac, $candidate ) );
 
-                if ( hash_equals( $consHashHmac, $HashKey ) || hash_equals( $conHash, $HashKey ) ) {
+                if ( hash_equals( $consHashHmac, $HashKey ) ) {
                     $transTicket = $candidate;
+                    $hashVariant = 'hmac';
+                    break;
+                }
+
+                if ( hash_equals( $conHash, $HashKey ) ) {
+                    $transTicket = $candidate;
+                    $hashVariant = 'sha256';
                     break;
                 }
             }
@@ -785,7 +805,12 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
                 exit;
             }
 
-            if ( $ResponseCode == 0 || $ResponseCode == 8 || $ResponseCode == 10 || $ResponseCode == 16 ) {
+            $this->safe_log( '---- Piraeus response authenticated -----', [ 'HashKey variant' => $hashVariant, 'ResponseCode' => $ResponseCode, 'StatusFlag' => $StatusFlag ] );
+
+            // ResponseCode is digits only here. Compare its integer value strictly: PHP 7.4 treats '' == 0 as true.
+            $responseCodeInt = (int) $ResponseCode;
+
+            if ( in_array( $responseCodeInt, [ 0, 8, 10, 16 ], true ) ) {
                 $this->generic_add_meta( $order_id, '_piraeusbank_transaction_id', $TransactionId );
                 $this->generic_add_meta( $order_id, '_piraeusbank_support_reference_id', $SupportReferenceID );
                 $this->generic_add_meta( $order_id, '_piraeusbank_trans_ticket', $transTicket );
@@ -795,28 +820,28 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
                 $order->payment_complete( $TransactionId );
 
 				//Add admin order note
-                $order->add_order_note( __( 'Payment Via Peiraeus Bank<br />Transaction ID: ', Application::PLUGIN_NAMESPACE ) . $TransactionId . __( '<br />Support Reference ID: ', Application::PLUGIN_NAMESPACE ) . $SupportReferenceID );
+                $order->add_order_note( __( 'Payment Via Peiraeus Bank<br />Transaction ID: ', 'woo-payment-gateway-for-piraeus-bank' ) . $TransactionId . __( '<br />Support Reference ID: ', 'woo-payment-gateway-for-piraeus-bank' ) . $SupportReferenceID );
 
 				// Mark IRIS payments explicitly when detected
 				if ( !empty( $PaymentMethod ) && strtoupper( $PaymentMethod ) === 'IRIS' ) {
-                    $order->add_order_note( __( 'Payment method detected: IRIS (Piraeus Bank).', Application::PLUGIN_NAMESPACE ) );
+                    $order->add_order_note( __( 'Payment method detected: IRIS (Piraeus Bank).', 'woo-payment-gateway-for-piraeus-bank' ) );
 				} elseif ( !empty( $CardType ) && (string) $CardType === '15' ) {
 					// CardType '15' also indicates IRIS according to epay spec
-                    $order->add_order_note( __( 'CardType indicates IRIS payment (CardType:15).', Application::PLUGIN_NAMESPACE ) );
+                    $order->add_order_note( __( 'CardType indicates IRIS payment (CardType:15).', 'woo-payment-gateway-for-piraeus-bank' ) );
 				}
 
                 $message = '';
                 if ( $order->get_status() === 'processing' ) {
-                    $message = __( 'Thank you for shopping with us.<br />Your transaction was successful, payment was received.<br />Your order is currently being processed.', Application::PLUGIN_NAMESPACE );
+                    $message = __( 'Thank you for shopping with us.<br />Your transaction was successful, payment was received.<br />Your order is currently being processed.', 'woo-payment-gateway-for-piraeus-bank' );
 
                     if ( $this->pb_order_note === 'yes' ) {
-                        $order->add_order_note( __( 'Payment Received.<br />Your order is currently being processed.<br />We will be shipping your order to you soon.<br />Peiraeus Bank ID: ', Application::PLUGIN_NAMESPACE ) . $TransactionId . __( '<br />Support Reference ID: ', Application::PLUGIN_NAMESPACE ) . $SupportReferenceID, 1 );
+                        $order->add_order_note( __( 'Payment Received.<br />Your order is currently being processed.<br />We will be shipping your order to you soon.<br />Peiraeus Bank ID: ', 'woo-payment-gateway-for-piraeus-bank' ) . $TransactionId . __( '<br />Support Reference ID: ', 'woo-payment-gateway-for-piraeus-bank' ) . $SupportReferenceID, 1 );
                     }
                 } else if ( $order->get_status() === 'completed' ) {
-                    $message = __( 'Thank you for shopping with us.<br />Your transaction was successful, payment was received.<br />Your order is now complete.', Application::PLUGIN_NAMESPACE );
+                    $message = __( 'Thank you for shopping with us.<br />Your transaction was successful, payment was received.<br />Your order is now complete.', 'woo-payment-gateway-for-piraeus-bank' );
 
                     if ( $this->pb_order_note === 'yes' ) {
-                        $order->add_order_note( __( 'Payment Received.<br />Your order is now complete.<br />Peiraeus Transaction ID: ', Application::PLUGIN_NAMESPACE ) . $TransactionId . __( '<br />Support Reference ID: ', Application::PLUGIN_NAMESPACE ) . $SupportReferenceID, 1 );
+                        $order->add_order_note( __( 'Payment Received.<br />Your order is now complete.<br />Peiraeus Transaction ID: ', 'woo-payment-gateway-for-piraeus-bank' ) . $TransactionId . __( '<br />Support Reference ID: ', 'woo-payment-gateway-for-piraeus-bank' ) . $SupportReferenceID, 1 );
                     }
                 }
 
@@ -833,8 +858,8 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 				WC()->cart->empty_cart();
                 $wpdb->delete(
                     $wpdb->prefix . 'piraeusbank_transactions',
-                    [ 'trans_ticket' => $transTicket ],
-                    [ '%s' ]
+                    [ 'trans_ticket' => $transTicket, 'merch_ref' => $order_id ],
+                    [ '%s', '%s' ]
                 );
 
                 // Clear session after successful processing
@@ -842,8 +867,8 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 					WC()->session->set( 'pb_pending_order_id', null );
 				}
 			}
-			else if ( $ResponseCode == 11 ) {
-				$message      = __( 'Thank you for shopping with us.<br />Your transaction was previously received.<br />', Application::PLUGIN_NAMESPACE );
+			else if ( $responseCodeInt === 11 ) {
+				$message      = __( 'Thank you for shopping with us.<br />Your transaction was previously received.<br />', 'woo-payment-gateway-for-piraeus-bank' );
 				$message_type = 'success';
 
                 $pb_message = $this->set_message( $order, $message, $message_type );
@@ -858,7 +883,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
                     'message'      => $message,
                 ] );
             } else { //Failed Response codes
-                $message      = __( 'Thank you for shopping with us. <br />However, the transaction wasn\'t successful, payment wasn\'t received.', Application::PLUGIN_NAMESPACE );
+                $message      = __( 'Thank you for shopping with us. <br />However, the transaction wasn\'t successful, payment wasn\'t received.', 'woo-payment-gateway-for-piraeus-bank' );
                 $message_type = 'error';
 
                 $pb_message = $this->set_message( $order, $message, $message_type );
@@ -883,10 +908,8 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 			// Session validation: ensure the callback matches the user who initiated the payment
 			$session_order_id = WC()->session ? WC()->session->get( 'pb_pending_order_id' ) : null;
 			if ( $session_order_id === null || $session_order_id != $order_id ) {
-				if ( $this->pb_enable_log === 'yes' ) {
-					error_log( 'Piraeus Bank fail callback rejected: session validation failed for order ' . $order_id );
-				}
-				wp_redirect( wc_get_checkout_url() );
+				$this->safe_log( 'Piraeus Bank fail callback rejected: session validation failed for order ' . $order_id );
+				wp_safe_redirect( wc_get_checkout_url() );
 				exit;
 			}
 
@@ -896,7 +919,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
                 $this->safe_log( '---- Piraeus fail callback ignored: order not found, not paid with Piraeus Bank, or already paid -----', $order_id );
                 $this->reject_response();
             }
-            $message      = __( 'Thank you for shopping with us. <br />However, the transaction wasn\'t successful, payment wasn\'t received.', Application::PLUGIN_NAMESPACE );
+            $message      = __( 'Thank you for shopping with us. <br />However, the transaction wasn\'t successful, payment wasn\'t received.', 'woo-payment-gateway-for-piraeus-bank' );
             $message_type = 'error';
 
             $transaction_id = absint( $_REQUEST['SupportReferenceID'] );
@@ -933,10 +956,8 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 
 			// Reject if session doesn't match (when order ID is provided)
 			if ( $cancel_order_id !== null && ( $session_order_id === null || $session_order_id != $cancel_order_id ) ) {
-				if ( $this->pb_enable_log === 'yes' ) {
-					error_log( 'Piraeus Bank cancel callback rejected: session validation failed for order ' . $cancel_order_id );
-				}
-				wp_redirect( wc_get_checkout_url() );
+				$this->safe_log( 'Piraeus Bank cancel callback rejected: session validation failed for order ' . $cancel_order_id );
+				wp_safe_redirect( wc_get_checkout_url() );
 				exit;
 			}
 
@@ -946,7 +967,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 			}
 
             $checkout_url = wc_get_checkout_url();
-            wp_redirect( $checkout_url );
+            wp_safe_redirect( $checkout_url );
             exit;
         }
 
@@ -956,7 +977,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             $redirect_url = add_query_arg( [ 'msg' => urlencode( $pb_message['message'] ), 'type' => $pb_message['class'] ], ( $this->redirect_page_id === "" || $this->redirect_page_id === 0 ) ? get_site_url() . "/" : get_permalink( $this->redirect_page_id ) );
         }
 
-        wp_redirect( $redirect_url );
+        wp_safe_redirect( $redirect_url );
 
         exit;
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
@@ -990,7 +1011,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
      * @return void Never returns.
      */
     private function reject_response() {
-        wc_add_notice( __( 'A technical problem occured. <br />The transaction wasn\'t successful, payment wasn\'t received.', Application::PLUGIN_NAMESPACE ), 'error' );
+        wc_add_notice( __( 'A technical problem occured. <br />The transaction wasn\'t successful, payment wasn\'t received.', 'woo-payment-gateway-for-piraeus-bank' ), 'error' );
         wp_safe_redirect( wc_get_checkout_url() );
         exit;
     }
@@ -1051,7 +1072,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
         $validation_failed = false;
 
         foreach ($requiredFields as $field => $info) {
-            if ( ! isset( $_POST[ $field ] ) || trim( $_POST[ $field ] ) === '' ) {
+            if ( ! isset( $_POST[ $field ] ) || trim( sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) ) === '' ) {
 
                 if ( defined( 'REST_REQUEST' ) ) {
                     //$parameters = $request->get_query_params();
@@ -1061,7 +1082,8 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
                 }
 
                 wc_add_notice(
-                    __( $info . ' is a mandatory field!' ),
+                    /* translators: %s: field name, for example "E-mail address". */
+                    sprintf( __( '%s is a mandatory field!', 'woo-payment-gateway-for-piraeus-bank' ), $info ),
                     'error'
                 );
                 $validation_failed = true;
@@ -1082,24 +1104,15 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             return;
         }
 
-        if ( function_exists( 'wc_get_logger' ) ) {
-            $logger  = wc_get_logger();
-            $context = [ 'source' => 'piraeusbank_gateway' ];
+        // The gateway only loads once WooCommerce is active (wooshop-piraeus.php), so wc_get_logger() exists.
+        $logger  = wc_get_logger();
+        $context = [ 'source' => 'piraeusbank_gateway' ];
 
-            $logger->info( $message, $context );
-
-            if ( $data !== null ) {
-                $sanitized = $this->sanitize_log_data( $data );
-                $logger->debug( print_r( $sanitized, true ), $context );
-            }
-            return;
-        }
-
-        error_log( $message );
+        $logger->info( $message, $context );
 
         if ( $data !== null ) {
             $sanitized = $this->sanitize_log_data( $data );
-            error_log( print_r( $sanitized, true ) );
+            $logger->debug( wc_print_r( $sanitized, true ), $context );
         }
     }
 

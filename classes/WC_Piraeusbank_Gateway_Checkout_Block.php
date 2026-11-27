@@ -34,7 +34,7 @@ if ( class_exists( '\Automattic\WooCommerce\Blocks\Payments\Integrations\Abstrac
                     'wp-html-entities',
                     'wp-i18n',
                 ],
-                null,
+                Application::VERSION,
                 true
             );
 
@@ -76,7 +76,7 @@ if ( class_exists( '\Automattic\WooCommerce\Blocks\Payments\Integrations\Abstrac
             for ( $i = 1; $i <= $max; $i++ ) {
                 $installmentsOptions[] = [
                     'value' => $i,
-                    'label' => ( $i === 1 ? __( 'Without installments', Application::PLUGIN_NAMESPACE ) : (string) $i ),
+                    'label' => ( $i === 1 ? __( 'Without installments', 'woo-payment-gateway-for-piraeus-bank' ) : (string) $i ),
                 ];
             }
 
@@ -84,7 +84,7 @@ if ( class_exists( '\Automattic\WooCommerce\Blocks\Payments\Integrations\Abstrac
             $data['installmentsOptions'] = $installmentsOptions;
             $data['pb_installments'] = $pb_installments;
             $data['pb_installments_variation'] = $pb_installments_variation;
-            $data['no_installments_label'] = __( 'Without installments', Application::PLUGIN_NAMESPACE );
+            $data['no_installments_label'] = __( 'Without installments', 'woo-payment-gateway-for-piraeus-bank' );
 
             return $data;
         }
