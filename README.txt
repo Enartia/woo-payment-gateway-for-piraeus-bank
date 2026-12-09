@@ -81,6 +81,7 @@ In these cases you should follow the [instructions](https://docs.woocommerce.com
 
 = 3.2.1 =
 * Stricter handling of bank responses.
+* Rejected bank responses are always logged as a warning (WooCommerce > Status > Logs, source piraeusbank_gateway), also with the debug log off.
 * The number of installments follows the configured maximum for the order amount.
 * Less detail in the debug log and in error messages shown to shoppers.
 * HPOS: order meta is stored through the order object, and compatibility is declared.

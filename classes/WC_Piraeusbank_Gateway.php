@@ -715,7 +715,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             $order    = $this->get_own_order( $order_id );
 
             if ( ! $order ) {
-                $this->safe_log( '---- Piraeus response rejected: unknown order, or not paid with Piraeus Bank -----', $order_id );
+                $this->log_rejection( 'unknown order, or not paid with Piraeus Bank', [ 'order' => $order_id ] );
                 $this->reject_response();
             }
 
@@ -723,14 +723,15 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             // Anyone can send it, so it must not change the order: the shopper can pay again.
             $ResultCode = isset( $_REQUEST['ResultCode'] ) ? (int) sanitize_text_field( wp_unslash( $_REQUEST['ResultCode'] ) ) : -1;
             if ( $ResultCode !== 0 ) {
-                $this->safe_log( '---- Piraeus Error -----', 'ResultCode ' . $ResultCode . ' for order ' . $order_id . ', order left unchanged' );
+                $this->log_rejection( 'ResultCode error, order left unchanged', [ 'order' => $order_id, 'ResultCode' => $ResultCode ] );
                 $this->reject_response();
             }
 
             $ResponseCode       = sanitize_text_field( wp_unslash( $_REQUEST['ResponseCode'] ?? '' ) );
             $StatusFlag         = sanitize_text_field( wp_unslash( $_REQUEST['StatusFlag'] ?? '' ) );
             $HashKey            = sanitize_text_field( wp_unslash( $_REQUEST['HashKey'] ?? '' ) );
-            $SupportReferenceID = absint( $_REQUEST['SupportReferenceID'] ?? 0 );
+            // Hashed as the bank sent it: absint() would turn a missing value into '0' and drop leading zeros.
+            $SupportReferenceID = sanitize_text_field( wp_unslash( $_REQUEST['SupportReferenceID'] ?? '' ) );
             $ApprovalCode       = sanitize_text_field( wp_unslash( $_REQUEST['ApprovalCode'] ?? '' ) );
             $Parameters         = sanitize_text_field( wp_unslash( $_REQUEST['Parameters'] ?? '' ) );
             $TransactionId      = isset( $_REQUEST['TransactionId'] ) ? absint( $_REQUEST['TransactionId'] ) : '';
@@ -747,21 +748,23 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 			// Log PaymentMethod and CardType for debugging
 			$this->safe_log( 'PaymentMethod: ' . $PaymentMethod . ' CardType: ' . $CardType );
 
-            // Check the shape of the response before either hash is trusted. This does not stop digits from
-            // being moved between fields: the plain SHA-256 joins ApprovalCode, Parameters, ResponseCode and
-            // SupportReferenceID without a separator, so a signed '05' + '123456789' can still be posted as
-            // '0' + '5123456789'. Only the HMAC variant (fields joined with ';') is safe from that. What the
-            // check does: reject an empty ResponseCode (on PHP 7.4 '' == 0 made a decline look paid), a
-            // non-digit or over-long one (a 309+ digit string casts to int 0), and junk in SupportReferenceID
-            // or PackageNo that absint() would silently turn into a matching number.
-            $rawSupportReferenceID = sanitize_text_field( wp_unslash( $_REQUEST['SupportReferenceID'] ?? '' ) );
-            $rawPackageNo          = sanitize_text_field( wp_unslash( $_REQUEST['PackageNo'] ?? '' ) );
-            if (
-                1 !== preg_match( '/^\d{1,3}\z/', $ResponseCode )
-                || 1 !== preg_match( '/^\d+\z/', $rawSupportReferenceID )
-                || ( ! empty( $_REQUEST['PackageNo'] ) && 1 !== preg_match( '/^\d+\z/', $rawPackageNo ) )
-            ) {
-                $this->safe_log( '---- Piraeus response rejected: unexpected response shape -----', $order_id );
+            // Check the shape of the response before either hash is trusted: reject an empty ResponseCode
+            // (on PHP 7.4 '' == 0 made a decline look paid), a non-digit or over-long one (a 309+ digit
+            // string casts to int 0), and junk in PackageNo that absint() would silently turn into a matching
+            // number. SupportReferenceID may be empty: IRIS responses can omit fields, and a missing value is
+            // hashed as ''. This check does not stop digits from moving between fields in the plain SHA-256
+            // variant; the StatusFlag check below does.
+            $rawPackageNo = sanitize_text_field( wp_unslash( $_REQUEST['PackageNo'] ?? '' ) );
+            $shapeError   = '';
+            if ( 1 !== preg_match( '/^\d{1,3}\z/', $ResponseCode ) ) {
+                $shapeError = 'ResponseCode';
+            } elseif ( 1 !== preg_match( '/^\d*\z/', $SupportReferenceID ) ) {
+                $shapeError = 'SupportReferenceID';
+            } elseif ( ! empty( $_REQUEST['PackageNo'] ) && 1 !== preg_match( '/^\d+\z/', $rawPackageNo ) ) {
+                $shapeError = 'PackageNo';
+            }
+            if ( $shapeError !== '' ) {
+                $this->log_rejection( 'unexpected ' . $shapeError, [ 'order' => $order_id, 'PaymentMethod' => $PaymentMethod ] );
                 $this->reject_response();
             }
 
@@ -798,14 +801,20 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 
             // A response whose hash does not match comes from someone other than the bank. It changes no order.
             if ( $transTicket === null ) {
-                $this->safe_log( '---- Piraeus response rejected: HashKey does not match -----', $order_id );
+                $this->log_rejection( 'HashKey does not match', [ 'order' => $order_id, 'ResponseCode' => $ResponseCode, 'StatusFlag' => $StatusFlag, 'PaymentMethod' => $PaymentMethod ] );
                 $this->reject_response();
             }
 
             // The bank can send the same response twice, and the ticket is deleted after a payment.
             // An order that is already paid or closed is never changed again.
+            // A repeat for a paid order is routine. Any other status (for example cancelled after the stock hold
+            // expired) can mean the shopper paid and the order was not updated, so the merchant must see it.
             if ( ! $order->needs_payment() ) {
-                $this->safe_log( '---- Piraeus response ignored: order no longer needs payment -----', [ 'order_id' => $order_id, 'status' => $order->get_status() ] );
+                if ( $order->is_paid() ) {
+                    $this->safe_log( '---- Piraeus response ignored: order already paid -----', [ 'order_id' => $order_id, 'status' => $order->get_status() ] );
+                } else {
+                    $this->log_rejection( 'signed response for an order that no longer needs payment, order left unchanged', [ 'order' => $order_id, 'status' => $order->get_status(), 'ResponseCode' => $ResponseCode, 'StatusFlag' => $StatusFlag ] );
+                }
                 wp_safe_redirect( $this->get_return_url( $order ) );
                 exit;
             }
@@ -814,8 +823,18 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 
             // ResponseCode is digits only here. Compare its integer value strictly: PHP 7.4 treats '' == 0 as true.
             $responseCodeInt = (int) $ResponseCode;
+            $isSuccessCode   = in_array( $responseCodeInt, [ 0, 8, 10, 16 ], true );
 
-            if ( in_array( $responseCodeInt, [ 0, 8, 10, 16 ], true ) ) {
+            // A paid order needs StatusFlag 'Success' as well. The plain SHA-256 joins ApprovalCode, Parameters,
+            // ResponseCode, SupportReferenceID, AuthStatus, PackageNo and StatusFlag without a separator, so a
+            // signed decline '05' + '123456' can be re-posted as '0' + '5123456' with the same hash. StatusFlag is
+            // the last field and made of letters, so no shift of digits turns a signed 'Failure' into 'Success'.
+            if ( $isSuccessCode && $StatusFlag !== 'Success' ) {
+                $this->log_rejection( 'success ResponseCode without StatusFlag Success, order left unchanged', [ 'order' => $order_id, 'HashKey variant' => $hashVariant, 'ResponseCode' => $ResponseCode, 'StatusFlag' => $StatusFlag, 'PaymentMethod' => $PaymentMethod ] );
+                $this->reject_response();
+            }
+
+            if ( $isSuccessCode ) {
                 $this->generic_add_meta( $order_id, '_piraeusbank_transaction_id', $TransactionId );
                 $this->generic_add_meta( $order_id, '_piraeusbank_support_reference_id', $SupportReferenceID );
                 $this->generic_add_meta( $order_id, '_piraeusbank_trans_ticket', $transTicket );
@@ -913,7 +932,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 			// Session validation: ensure the callback matches the user who initiated the payment
 			$session_order_id = WC()->session ? WC()->session->get( 'pb_pending_order_id' ) : null;
 			if ( $session_order_id === null || $session_order_id != $order_id ) {
-				$this->safe_log( 'Piraeus Bank fail callback rejected: session validation failed for order ' . $order_id );
+				$this->log_rejection( 'fail callback without a matching session', [ 'order' => $order_id ] );
 				wp_safe_redirect( wc_get_checkout_url() );
 				exit;
 			}
@@ -921,7 +940,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             // The fail route is not signed by the bank. It may only close a Piraeus order that is still unpaid.
             $order = $this->get_own_order( $order_id );
             if ( ! $order || ! $order->needs_payment() ) {
-                $this->safe_log( '---- Piraeus fail callback ignored: order not found, not paid with Piraeus Bank, or already paid -----', $order_id );
+                $this->log_rejection( 'fail callback for an unknown order, not paid with Piraeus Bank, or already paid', [ 'order' => $order_id ] );
                 $this->reject_response();
             }
             $message      = __( 'Thank you for shopping with us. <br />However, the transaction wasn\'t successful, payment wasn\'t received.', 'woo-payment-gateway-for-piraeus-bank' );
@@ -961,7 +980,7 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
 
 			// Reject if session doesn't match (when order ID is provided)
 			if ( $cancel_order_id !== null && ( $session_order_id === null || $session_order_id != $cancel_order_id ) ) {
-				$this->safe_log( 'Piraeus Bank cancel callback rejected: session validation failed for order ' . $cancel_order_id );
+				$this->log_rejection( 'cancel callback without a matching session', [ 'order' => $cancel_order_id ] );
 				wp_safe_redirect( wc_get_checkout_url() );
 				exit;
 			}
@@ -1119,6 +1138,29 @@ class WC_Piraeusbank_Gateway extends \WC_Payment_Gateway {
             $sanitized = $this->sanitize_log_data( $data );
             $logger->debug( wc_print_r( $sanitized, true ), $context );
         }
+    }
+
+    /**
+     * Log a bank callback that was rejected or ignored, whatever the debug log setting.
+     *
+     * A genuine payment that fails a check leaves the order pending, so the merchant needs this line to find it.
+     * Not an order note: anyone can send these requests. For the same reason only short, sanitised values
+     * are logged, never the HashKey, the ticket or shopper data.
+     *
+     * @param string               $reason  What was wrong with the callback.
+     * @param array<string, mixed> $context Short values that identify the callback, such as the order ID.
+     * @return void
+     */
+    private function log_rejection( $reason, array $context = [] ) {
+        $values = [];
+        foreach ( $context as $key => $value ) {
+            $values[] = $key . '=' . substr( sanitize_text_field( (string) $value ), 0, 40 );
+        }
+
+        wc_get_logger()->warning(
+            'Piraeus response rejected: ' . $reason . ( $values ? ' (' . implode( ', ', $values ) . ')' : '' ),
+            [ 'source' => 'piraeusbank_gateway' ]
+        );
     }
 
     /**
